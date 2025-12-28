@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FitStore Pro — Enhanced Fitness Shop</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Custom theme overrides and new enhancements */
+    :root {
+      --accent-primary: #2E8BC0; /* Muted blue */
+      --accent-secondary: #00A896; /* Vibrant teal for actions */
+      --font-sans: 'Inter', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+    body { font-family: var(--font-sans); }
+
+    /* Wireframe Canvas */
+    #wireframe-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    /* Page transitions */
+    .page-enter { opacity: 0; transform: translateY(8px); }
+    .page-enter-active { opacity: 1; transform: translateY(0); transition: all .3s cubic-bezier(.25, .8, .25, 1); }
+
+    /* Custom focus states */
+    :focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-radius: 4px; }
+
+    /* Product card image aspect ratio */
+    .card-img { aspect-ratio: 1 / 1; object-fit: cover; }
+
+    /* Toast Notification */
+    #toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 100; }
+    .toast {
+      display: flex;
+      align-items: center;
+      padding: 0.75rem 1.25rem;
+      background-color: #2D3748; /* Gray 800 */
+      color: white;
+      border-radius: 9999px;
+      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+      animation: slide-in 0.3s ease-out forwards, fade-out 0.3s ease-in 2.7s forwards;
+    }
+    @keyframes slide-in { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+    /* Back to top button */
+    #back-to-top {
+      position: fixed;
+      bottom: 1.5rem;
+      left: 1.5rem;
+      transition: opacity 0.3s, transform 0.3s;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+    }
+    #back-to-top.visible { opacity: 1; transform: translateY(0); pointer-events: auto; }
+  </style>
+</head>
+<body class="antialiased bg-slate-50 text-slate-900">
+  <!-- BACKGROUND & EFFECTS -->
+  <canvas id="wireframe-bg"></canvas>
+
+  <!-- UI OVERLAYS -->
+  <div id="toast-container"></div>
+  <a href="#" id="back-to-top" class="w-12 h-12 bg-white rounded-full shadow-lg flex items-center justify-center border border-slate-200" aria-label="Back to top">
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </a>
+
+  <!-- APP CONTAINER -->
+  <div id="app" class="relative min-h-screen flex flex-col">
+    <!-- NAVBAR -->
+    <header class="w-full border-b border-slate-200 bg-white/80 backdrop-blur-sm sticky top-0 z-40">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16">
+          <div class="flex items-center gap-6">
+            <a href="#/" class="text-xl font-bold tracking-tight flex items-center gap-3">
+              <span class="w-8 h-8 rounded-lg bg-black flex items-center justify-center text-white font-extrabold">F</span>
+              <span class="hidden md:inline">FitStore</span>
+            </a>
+            <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-slate-600">
+              <a href="#/" class="hover:text-[var(--accent-primary)] transition-colors">Home</a>
+              <a href="#/categories" class="hover:text-[var(--accent-primary)] transition-colors">Categories</a>
+              <a href="#/products" class="hover:text-[var(--accent-primary)] transition-colors">Shop</a>
+            </nav>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="relative hidden sm:block">
+              <input id="search" type="search" placeholder="Search..." class="w-48 rounded-full border border-slate-300 px-4 py-2 text-sm focus:w-64 transition-all duration-300" />
+            </div>
+            <button id="cartBtn" aria-label="Open cart" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full border border-slate-300 hover:bg-slate-100 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+              <span id="cartCount" class="absolute -top-1 -right-1 text-xs bg-[var(--accent-secondary)] text-white w-5 h-5 rounded-full flex items-center justify-center font-semibold">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1">
+      <div id="view" class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8"></div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="border-t border-slate-200 bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div>
+            <h3 class="font-bold text-lg">FitStore</h3>
+            <p class="text-sm text-slate-500 max-w-xs mt-2">Your one-stop shop for high-quality, honestly-priced fitness gear.</p>
+          </div>
+          <div>
+            <h3 class="font-semibold text-slate-800">Newsletter</h3>
+            <form id="newsletterForm" class="flex gap-2 mt-2 max-w-sm">
+              <input id="newsletterEmail" type="email" required placeholder="your@email.com" class="flex-1 rounded-full border-slate-300 px-4 py-2 text-sm" />
+              <button class="rounded-full px-5 py-2 text-sm font-semibold bg-[var(--accent-primary)] text-white hover:opacity-90 transition-opacity">Sign Up</button>
+            </form>
+            <p id="newsletterFeedback" class="text-xs text-slate-500 mt-2">Subscribe for updates and special offers.</p>
+          </div>
+          <div class="text-sm text-slate-500">
+            <h3 class="font-semibold text-slate-800">© FitStore <span id="year"></span></h3>
+            <p class="mt-2">All rights reserved. A demonstration project.</p>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL ROOT for Quick View -->
+  <div id="modalRoot"></div>
+
+  <!-- SCRIPTS -->
+  <script>
+    /******************************************************************
+     * FitStore Pro - Enhanced E-commerce Demo
+     ******************************************************************/
+
+    // -------------------- MOCK DATA --------------------
+    const CATEGORY_ICONS = {
+        "Strength Training": `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8L22 12L18 16"/><path d="M2 12H22"/><path d="M11.5 2C13.5 2 14.5 4 14.5 6V8"/><path d="M11.5 16C13.5 16 14.5 18 14.5 20V22"/><path d="M2 12L6 8"/><path d="M6 16L2 12"/></svg>`,
+        "Supplements": `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10m-5-5h10"/><path d="M12 12c-3.33 0-5 2.67-5 5s1.67 5 5 5 5-2.67 5-5-1.67-5-5-5z"/></svg>`,
+        "Accessories": `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>`,
+        "Apparel": `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path></svg>`
+    };
+    const products = [
+      { id: 1, name: "Hex Dumbbells (Pair)", category: "Strength Training", price: 3999, description: "Durable cast iron dumbbells with a comfortable chrome-plated handle and a rubber-encased head for floor protection.", imageUrl: "https://m.media-amazon.com/images/I/71yMOTm+6TL._UF1000,1000_QL80_.jpg" },
+      { id: 2, name: "Whey Protein Powder", category: "Supplements", price: 2799, description: "High-quality whey protein isolate. Comes in a 2.5lb container with chocolate flavor.", imageUrl: "https://i.pinimg.com/736x/8c/18/28/8c1828b4cba9943d0f63df33a1e65315.jpg" },
+    ];
+    // Generate more products
+    const sample = [
+        ["Kettlebell", "Strength Training", 1499, "https://contents.mediadecathlon.com/p2720121/9f879bb6769e18173fc12034e7e83449/p2720121.jpg?format=auto&quality=40&f=2520x0"],
+        ["Adjustable Dumbbell", "Strength Training", 8999, "https://www.theflexnest.com/cdn/shop/products/1_26f7cabd-aa5a-4256-9c47-24833f009086.jpg?v=1635230112"],
+        // --- FIX: Added missing category and price for Resistance Bands ---
+        ["Resistance Bands", "Strength Training", 999, "https://m.media-amazon.com/images/I/51OPSaqIJKL._SX679_.jpg"],
+        ["Pull-Up Bar", "Strength Training", 2499, "https://m.media-amazon.com/images/I/619ozwh22nS.jpg"],
+        ["Workout Gloves", "Accessories", 799, "https://m.media-amazon.com/images/I/81Z1yOmGU2L.jpg"],
+        ["Yoga Mat", "Accessories", 1299, "https://iklstore.com/wp-content/uploads/2023/10/41qB-OiHs9L._AC_UF8941000_QL80_.jpg"],
+        ["Foam Roller", "Accessories", 899, "https://m.media-amazon.com/images/I/61QUuUuLlKL.jpg"],
+        ["Protein Bar (Box)", "Supplements", 1999, "https://m.media-amazon.com/images/I/61fGUPShh2L.jpg"],
+        ["BCAA Capsules", "Supplements", 1599, "https://m.media-amazon.com/images/I/71+R-I6pUjL.jpg"],
+        ["Pre-Workout Powder", "Supplements", 2199, "https://m.media-amazon.com/images/I/71Jo5r1E-zL._UF1000,1000_QL80_.jpg"],
+        ["Shaker Bottle", "Accessories", 499, "https://images-cdn.ubuy.co.in/6357f1c188743a53dd6ea1c5-blenderbottle-classic-shaker-bottle.jpg"],
+        ["Weighted Vest", "Strength Training", 4999, "https://www.bullrockfitness.com/wp-content/uploads/2024/10/14_Weighted_Vest-1200x1200.jpg"],
+        ["Jump Rope", "Accessories", 699, "https://m.media-amazon.com/images/I/61J65Fm47HL.jpg"],
+        ["Ankle Weights", "Strength Training", 1199, "https://5.imimg.com/data5/SW/OT/FJ/SELLER-17996065/ankle-weight.jpg"],
+        ["Medicine Ball", "Strength Training", 2999, "https://nwscdn.com/media/wysiwyg/3kf/fits/Premium_Rubber_Medicine_Ball.jpeg"],
+        ["Gym Towel", "Apparel", 599, "https://porschedesignindia.com/cdn/shop/files/4056487060408-001_ga_pd_sall_ain_v1_1024x.jpg?v=1726229038"],
+        ["Compression Shirt", "Apparel", 1799, "https://www.underarmour.in/media/catalog/product/cache/94aed228cda806fc9e3c8a7bf666ca42/1/3/1361524-520230713085421739.jpeg"],
+        ["Training Shorts", "Apparel", 1499, "https://untrain.in/cdn/shop/products/untrain-mens-essential-training-short-316596.jpg?v=1711976370"],
+        ["Running Shoes", "Apparel", 11999, "https://static.nike.com/a/images/t_PDP_936_v1/f_auto,q_auto:eco/6b88cd96-20c5-43c1-8645-38d1aaac0946/PEGASUS+EASYON.png"],
+        ["Fitness Tracker", "Accessories", 7999, "https://i.pcmag.com/imagery/articles/00dqaFGIUMEz68xOXLMXvcy-2..v1744213859.jpg"]
+    ];
+    let nextId = 3;
+    for (const [name, category, price, imageUrl] of sample) {
+      products.push({ id: nextId++, name, category, price, description: `${name} — a high-quality product in the ${category} category.`, imageUrl });
+    }
+
+    // -------------------- GLOBAL STATE & UTILITIES --------------------
+    const state = { cart: {}, };
+    const price = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(n);
+    const showToast = (message) => {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.innerHTML = `<span>✅</span><span class="ml-2 font-medium">${message}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    };
+
+    // -------------------- ROUTER --------------------
+    const router = () => {
+        const hash = location.hash.replace('#','') || '/';
+        const view = document.getElementById('view');
+        view.className = 'page-enter';
+        
+        const routes = {
+            '/': renderHome,
+            '/products': renderProductListing,
+            '/categories': renderCategories,
+            '/cart': renderCart,
+            '/order-confirmation': renderConfirmation
+        };
+        const productRouteMatch = hash.match(/^\/product\/(\d+)/);
+
+        if (productRouteMatch) {
+            renderProductDetail(Number(productRouteMatch[1]));
+        } else {
+            (routes[hash.split('?')[0]] || renderHome)();
+        }
+        
+        setTimeout(() => view.classList.add('page-enter-active'), 10);
+        updateCartCount();
+    };
+    window.addEventListener('hashchange', router);
+
+    // -------------------- PAGE RENDERERS --------------------
+    const renderHome = () => {
+        const view = document.getElementById('view');
+        const featured = products.slice(0, 4);
+        view.innerHTML = `
+            <section class="text-center py-10 md:py-20">
+                <h1 class="text-4xl md:text-6xl font-extrabold tracking-tight">Minimal Gear. Maximum Results.</h1>
+                <p class="mt-4 text-slate-600 max-w-2xl mx-auto">Curated fitness essentials — clearly priced, honestly built. Shop dumbbells, bands, supplements, and more.</p>
+                <div class="mt-8 flex gap-4 justify-center">
+                    <a href="#/products" class="px-6 py-3 rounded-full font-semibold bg-[var(--accent-secondary)] text-white shadow-lg hover:opacity-90 transition-all transform hover:scale-105">Shop All Products</a>
+                    <a href="#/categories" class="px-6 py-3 rounded-full font-semibold bg-white border border-slate-300 shadow-sm hover:bg-slate-50 transition-colors">Browse Categories</a>
+                </div>
+            </section>
+            <section class="mt-12">
+                <h2 class="text-2xl font-bold mb-6">Featured Products</h2>
+                <div class="-mt-10">
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-x-6">
+                        ${featured.map(productCardHtml).join('')}
+                    </div>
+                </div>
+            </section>`;
+        attachCardEvents();
+    };
+
+    const renderCategories = () => {
+        const cats = [...new Set(products.map(p => p.category))];
+        document.getElementById('view').innerHTML = `
+            <div>
+                <h2 class="text-3xl font-bold mb-6">Product Categories</h2>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+                    ${cats.map(c => `
+                        <a href="#/products?cat=${encodeURIComponent(c)}" class="group flex flex-col items-center justify-center p-6 rounded-lg border border-slate-200 bg-white text-center hover:border-[var(--accent-primary)] hover:shadow-lg transition-all">
+                            <div class="text-[var(--accent-primary)] mb-3">${CATEGORY_ICONS[c] || ''}</div>
+                            <span class="font-semibold text-slate-700 group-hover:text-[var(--accent-primary)] transition-colors">${c}</span>
+                        </a>`).join('')}
+                </div>
+            </div>`;
+    };
+
+    const renderProductListing = () => {
+        const params = new URLSearchParams(location.hash.split('?')[1] || '');
+        const catFilter = params.get('cat');
+        const sortOrder = params.get('sort') || 'default';
+        const searchQuery = (document.getElementById('search').value || '').toLowerCase();
+
+        let list = products.slice();
+        if (catFilter) list = list.filter(p => p.category === catFilter);
+        if (searchQuery) list = list.filter(p => p.name.toLowerCase().includes(searchQuery));
+        if (sortOrder === 'price-asc') list.sort((a, b) => a.price - b.price);
+        if (sortOrder === 'price-desc') list.sort((a, b) => b.price - a.price);
+
+        document.getElementById('view').innerHTML = `
+            <div>
+                <div class="flex flex-col md:flex-row items-center justify-between mb-6 gap-4">
+                    <h2 class="text-3xl font-bold">${catFilter || 'All Products'}</h2>
+                    <div class="flex gap-2 text-sm">
+                         <select id="category-filter" class="rounded-full border-slate-300">
+                            <option value="">All Categories</option>
+                            ${[...new Set(products.map(p=>p.category))].map(c=>`<option value="${c}" ${catFilter === c ? 'selected' : ''}>${c}</option>`).join('')}
+                        </select>
+                        <select id="sort-order" class="rounded-full border-slate-300">
+                            <option value="default" ${sortOrder === 'default' ? 'selected' : ''}>Sort by</option>
+                            <option value="price-asc" ${sortOrder === 'price-asc' ? 'selected' : ''}>Price: Low to High</option>
+                            <option value="price-desc" ${sortOrder === 'price-desc' ? 'selected' : ''}>Price: High to Low</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="-mt-10">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6">
+                        ${list.length ? list.map(productCardHtml).join('') : '<p class="text-slate-500 col-span-full">No products found.</p>'}
+                    </div>
+                </div>
+            </div>`;
+        attachCardEvents();
+        document.getElementById('sort-order').addEventListener('change', (e) => updateFilter('sort', e.target.value));
+        document.getElementById('category-filter').addEventListener('change', (e) => updateFilter('cat', e.target.value));
+    };
+    
+    const updateFilter = (key, value) => {
+        const params = new URLSearchParams(location.hash.split('?')[1] || '');
+        if (value) params.set(key, value);
+        else params.delete(key);
+        location.hash = `/products?${params.toString()}`;
+    };
+
+    const renderProductDetail = (id) => {
+        const p = products.find(x => x.id === id);
+        document.getElementById('view').innerHTML = p ? `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 items-start">
+                <div class="bg-white p-4 rounded-lg border border-slate-200"><img src="${p.imageUrl}" alt="${p.name}" class="w-full rounded-md card-img"/></div>
+                <div>
+                    <div class="text-sm font-medium text-slate-500 mb-2">${p.category}</div>
+                    <h1 class="text-4xl font-extrabold tracking-tight mb-3">${p.name}</h1>
+                    <div class="text-3xl font-bold text-[var(--accent-primary)] mb-5">${price(p.price)}</div>
+                    <p class="text-slate-600 leading-relaxed mb-6">${p.description}</p>
+                    <div class="flex gap-3">
+                        <button id="addToCartBtn" data-id="${p.id}" class="px-8 py-3 rounded-full font-semibold bg-[var(--accent-secondary)] text-white shadow-lg hover:opacity-90 transition-opacity">Add to Cart</button>
+                    </div>
+                </div>
+            </div>` : `<div class="py-20 text-center"><h2 class="text-xl font-semibold">Product not found</h2></div>`;
+        if(p) document.getElementById('addToCartBtn').addEventListener('click', (e) => { addToCart(+e.target.dataset.id, 1); showToast('Added to Cart'); });
+    };
+
+    const renderCart = () => {
+        const items = Object.entries(state.cart).map(([id,qty]) => ({ ...products.find(p => p.id == id), qty }));
+        const subtotal = items.reduce((s,i) => s + i.price * i.qty, 0);
+        document.getElementById('view').innerHTML = `
+            <div>
+                <h2 class="text-3xl font-bold mb-6">Shopping Cart</h2>
+                ${items.length ? `
+                <div class="grid lg:grid-cols-3 gap-8">
+                    <div class="lg:col-span-2 space-y-4" id="cart-items">
+                        ${items.map(cartItemHtml).join('')}
+                    </div>
+                    <aside class="p-6 bg-white border border-slate-200 rounded-lg h-fit sticky top-24">
+                        <div class="flex justify-between text-slate-600"><p>Subtotal</p><p id="cart-subtotal" class="font-medium">${price(subtotal)}</p></div>
+                        <div class="mt-6">
+                            <a href="#/order-confirmation" id="checkoutBtn" class="w-full text-center block py-3 rounded-full font-semibold bg-[var(--accent-secondary)] text-white shadow-lg hover:opacity-90">Checkout</a>
+                        </div>
+                    </aside>
+                </div>` : `<div class="text-slate-500 py-10 text-center border-2 border-dashed border-slate-300 rounded-lg">Your cart is empty. <a href="#/products" class="text-[var(--accent-primary)] font-semibold">Start shopping</a></div>`}
+            </div>`;
+        if (items.length) attachCartItemEvents();
+    };
+    
+    const renderConfirmation = () => {
+        state.cart = {}; updateCartCount();
+        document.getElementById('view').innerHTML = `<div class="text-center py-20"><h2 class="text-3xl font-bold mb-4">Thank you! Order Confirmed</h2><p class="text-slate-600">Your order number is <strong>#${Math.floor(Math.random()*900000 + 100000)}</strong>.</p><div class="mt-8"><a href="#/products" class="px-6 py-3 rounded-full font-semibold bg-white border border-slate-300">Continue Shopping</a></div></div>`;
+    };
+
+    // -------------------- HTML TEMPLATES --------------------
+    const productCardHtml = (p) => `
+        <div class="pt-10 border-t border-slate-200">
+            <div class="group bg-white rounded-lg border border-slate-200 overflow-hidden shadow-sm transition-all hover:shadow-xl hover:-translate-y-1 h-full">
+                <a href="#/product/${p.id}" class="block h-full flex flex-col">
+                    <div class="relative">
+                        <img src="${p.imageUrl}" alt="${p.name}" class="w-full h-48 object-cover transition-transform group-hover:scale-105 card-img" />
+                        <button data-id="${p.id}" class="quick-view absolute right-3 top-3 bg-white/80 backdrop-blur-sm border rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity" aria-label="Quick View"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+                    </div>
+                    <div class="p-4 flex-1">
+                        <h3 class="font-semibold text-slate-800 truncate">${p.name}</h3>
+                        <p class="text-sm text-slate-500 mt-1">${price(p.price)}</p>
+                    </div>
+                </a>
+            </div>
+        </div>`;
+    
+    const cartItemHtml = (it) => `
+        <div class="flex items-center gap-4 bg-white border border-slate-200 rounded-lg p-4">
+            <img src="${it.imageUrl}" class="w-24 h-24 object-cover rounded-md" />
+            <div class="flex-1">
+                <div class="font-semibold">${it.name}</div>
+                <div class="text-xs text-slate-500">${price(it.price)}</div>
+                <div class="mt-3 flex items-center gap-2">
+                    <button data-id="${it.id}" data-delta="-1" class="qty-change rounded-full w-8 h-8 border border-slate-300">-</button>
+                    <div class="w-8 text-center font-medium">${it.qty}</div>
+                    <button data-id="${it.id}" data-delta="1" class="qty-change rounded-full w-8 h-8 border border-slate-300">+</button>
+                </div>
+            </div>
+            <div class="text-right">
+                <div class="font-bold">${price(it.price * it.qty)}</div>
+                <button data-id="${it.id}" class="remove-item mt-2 text-sm text-red-600 hover:underline">Remove</button>
+            </div>
+        </div>`;
+
+
+    // -------------------- EVENT HANDLERS & HELPERS --------------------
+    const attachCardEvents = () => document.querySelectorAll('.quick-view').forEach(btn => btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openQuickView(+btn.dataset.id); }));
+    const attachCartItemEvents = () => {
+        document.querySelectorAll('.qty-change').forEach(btn => btn.addEventListener('click', () => handleCartUpdate(+btn.dataset.id, +btn.dataset.delta)));
+        document.querySelectorAll('.remove-item').forEach(btn => btn.addEventListener('click', () => handleCartUpdate(+btn.dataset.id, -Infinity)));
+    };
+    
+    const handleCartUpdate = (id, delta) => {
+        if (delta === -Infinity) {
+            delete state.cart[id];
+        } else {
+            state.cart[id] = Math.max(0, (state.cart[id] || 0) + delta);
+            if (state.cart[id] === 0) delete state.cart[id];
+        }
+        updateCartCount();
+        if (location.hash === '#/cart') {
+            const items = Object.entries(state.cart).map(([id,qty]) => ({ ...products.find(p => p.id == id), qty }));
+            document.getElementById('cart-items').innerHTML = items.length ? items.map(cartItemHtml).join('') : `<div class="text-slate-500 py-10 text-center border-2 border-dashed border-slate-300 rounded-lg">Your cart is empty. <a href="#/products" class="text-[var(--accent-primary)] font-semibold">Start shopping</a></div>`;
+            const subtotal = items.reduce((s,i) => s + i.price * i.qty, 0);
+            document.getElementById('cart-subtotal').textContent = price(subtotal);
+            attachCartItemEvents();
+        }
+    };
+    
+    const updateCartCount = () => document.getElementById('cartCount').textContent = Object.values(state.cart).reduce((s,n) => s+n, 0);
+
+    const openQuickView = (id) => {
+        const p = products.find(x => x.id === id); if (!p) return;
+        const modalRoot = document.getElementById('modalRoot');
+        modalRoot.innerHTML = `
+            <div id="overlay" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+                <div class="bg-white rounded-xl w-full max-w-2xl p-6 shadow-2xl" style="animation: zoom-in 0.2s ease-out;">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <img src="${p.imageUrl}" class="w-full h-full object-cover rounded-lg" />
+                        <div>
+                            <h2 class="text-2xl font-bold">${p.name}</h2>
+                            <p class="text-sm text-slate-500 mt-1">${p.category}</p>
+                            <p class="text-2xl font-bold text-[var(--accent-primary)] mt-3">${price(p.price)}</p>
+                            <p class="text-sm text-slate-600 mt-4">${p.description}</p>
+                            <div class="mt-6 flex gap-3">
+                                <button id="qAdd" data-id="${p.id}" class="px-6 py-2 rounded-full font-semibold bg-[var(--accent-secondary)] text-white">Add to Cart</button>
+                                <button id="qClose" class="px-6 py-2 rounded-full font-semibold border border-slate-300">Close</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        const closeModal = () => modalRoot.innerHTML='';
+        document.getElementById('qClose').addEventListener('click', closeModal);
+        document.getElementById('overlay').addEventListener('click', (e) => { if (e.target.id === 'overlay') closeModal(); });
+        document.getElementById('qAdd').addEventListener('click', (e) => { addToCart(+e.target.dataset.id, 1); showToast('Added to Cart'); closeModal(); });
+    };
+
+    const addToCart = (id, qty) => { state.cart[id] = (state.cart[id] || 0) + qty; updateCartCount(); };
+
+    // -------------------- INITIALIZATION & GENERAL EVENT LISTENERS --------------------
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('cartBtn').addEventListener('click', () => { location.hash = '#/cart'; });
+        document.getElementById('year').textContent = new Date().getFullYear();
+        document.getElementById('search').addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = `/products?q=${e.target.value}`; });
+        document.getElementById('newsletterForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const emailInput = document.getElementById('newsletterEmail');
+            const feedback = document.getElementById('newsletterFeedback');
+            if (emailInput.checkValidity()) {
+                feedback.textContent = `Thank you for subscribing!`;
+                feedback.style.color = 'var(--accent-secondary)';
+                emailInput.value = '';
+            } else {
+                feedback.textContent = 'Please enter a valid email address.';
+                feedback.style.color = 'red';
+            }
+        });
+        
+        // Back to top button visibility
+        const backToTopBtn = document.getElementById('back-to-top');
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 300) backToTopBtn.classList.add('visible');
+            else backToTopBtn.classList.remove('visible');
+        });
+
+        router(); // Initial page load
+    });
+    
+    // Wireframe background animation
+    (function(){
+        const canvas = document.getElementById('wireframe-bg');
+        const ctx = canvas.getContext('2d');
+        let w, h, particles = [];
+
+        class Particle {
+            constructor(x, y, dirX, dirY, size, color) {
+                this.x = x; this.y = y; this.dirX = dirX; this.dirY = dirY;
+                this.size = size; this.color = color;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2, false);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+            }
+            update() {
+                if (this.x > w || this.x < 0) this.dirX = -this.dirX;
+                if (this.y > h || this.y < 0) this.dirY = -this.dirY;
+                this.x += this.dirX;
+                this.y += this.dirY;
+                this.draw();
+            }
+        }
+
+        function init() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+            particles = [];
+            let numberOfParticles = (w * h) / 15000;
+            for (let i = 0; i < numberOfParticles; i++) {
+                let size = (Math.random() * 1.5) + 0.5;
+                let x = (Math.random() * ((w - size * 2) - (size * 2)) + size * 2);
+                let y = (Math.random() * ((h - size * 2) - (size * 2)) + size * 2);
+                let dirX = (Math.random() * 0.4) - 0.2;
+                let dirY = (Math.random() * 0.4) - 0.2;
+                let color = 'rgba(200, 200, 200, 0.7)'; // Light grey color
+                particles.push(new Particle(x, y, dirX, dirY, size, color));
+            }
+        }
+
+        function connect() {
+            for (let a = 0; a < particles.length; a++) {
+                for (let b = a; b < particles.length; b++) {
+                    let distance = ((particles[a].x - particles[b].x) * (particles[a].x - particles[b].x)) +
+                                 ((particles[a].y - particles[b].y) * (particles[a].y - particles[b].y));
+                    if (distance < (w / 9) * (h / 9)) {
+                        let opacityValue = 1 - (distance / 25000);
+                        ctx.strokeStyle = `rgba(200, 200, 200, ${opacityValue})`; // Light grey color
+                        ctx.lineWidth = 0.8;
+                        ctx.beginPath();
+                        ctx.moveTo(particles[a].x, particles[a].y);
+                        ctx.lineTo(particles[b].x, particles[b].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            ctx.clearRect(0,0,w,h);
+            for(let p of particles) p.update();
+            connect();
+        }
+
+        window.addEventListener('resize', init);
+        init();
+        animate();
+    })();
+  </script>
+</body>
+</html>
